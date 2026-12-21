@@ -45,14 +45,19 @@ function ConvertFrom-GitStatus {
     return [PSCustomObject]@{ Repo = $name; Branch = $branch; State = $state; Ahead = $ahead; Behind = $behind; Changed = $changed}
 }
 
-Find-Repo -path $path
+function Get-RawStatus {
+    param (
+        [string[]]$paths
+    )
+    foreach ($p in $paths) {
+        $output = git -C $p status --porcelain=v2 --branch
+        $raw = $output -join "`n"
+        [PSCustomObject]@{Path = $p; Raw = $raw}
+    }
+}
 
-$raw = @'
-# branch.head main
-# branch.upstream origin/main
-# branch.ab +2 -0
-1 .M N... 100644 100644 100644 abc def src/app.ps1
-? notes.txt
-'@
-
-ConvertFrom-GitStatus -path "C:\code\hn-TTY" -raw $raw | Format-Table  
+$repos = @( Find-Repo -path $path )
+$results = Get-RawStatus -Paths $repos
+    foreach ($r in $results) {
+    ConvertFrom-GitStatus -path $r.Path -raw $r.Raw | Format-Table
+}
