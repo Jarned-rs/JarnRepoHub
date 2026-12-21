@@ -1,7 +1,9 @@
 param (
-    [string]$path = (Get-Location).Path
+    [string]$path = (Get-Location).Path,
+    [switch]$dirty
     )
 
+#Finding the repos in a folder with the .git ending
 function Find-Repo {
     param (
         [string]$path
@@ -15,12 +17,13 @@ function Find-Repo {
     }
 }
 
+#taking the raw git info and gets the headings 
 function ConvertFrom-GitStatus {
     param(
         [string]$path,
         [string]$raw
     )
-    $lines = @($raw -split "\r?\n" | Where-Object { $_ -ne "" })   # FIXED: backslashes, empty lines dropped
+    $lines = @($raw -split "\r?\n" | Where-Object { $_ -ne "" }) 
     $headLine = $lines | Where-Object {$_ -like "# branch.head*"}
     $branch = ($headLine -split " ")[2]
     $abLine = $lines | Where-Object {$_ -like "# branch.ab*"}
@@ -45,6 +48,7 @@ function ConvertFrom-GitStatus {
     return [PSCustomObject]@{ Repo = $name; Branch = $branch; State = $state; Ahead = $ahead; Behind = $behind; Changed = $changed}
 }
 
+#get the repos status and keeps it as text
 function Get-RawStatus {
     param (
         [string[]]$paths
@@ -56,8 +60,26 @@ function Get-RawStatus {
     }
 }
 
-$repos = @( Find-Repo -path $path )
-$results = Get-RawStatus -Paths $repos
-    foreach ($r in $results) {
-    ConvertFrom-GitStatus -path $r.Path -raw $r.Raw | Format-Table
+#making the table 
+function Show-RepoHub {
+    param (
+        $rows,
+        $dirty
+    )
+    if ($dirty -eq $true) {
+        $rows = @($rows | Where-Object {$_.State -eq "Dirty"})
+    }
+    if ($rows.Count -eq 0) {
+        Write-Host "Nothing to show!"
+        return
+    }
+    $rows | Sort-Object Repo | Format-Table
 }
+
+#running it all
+$repos = @(Find-Repo -path $path)
+$raws = Get-RawStatus -paths $repos
+foreach ($r in $raws) {
+    $rows += @(ConvertFrom-GitStatus -path $r.Path -raw $r.Raw)
+}
+Show-RepoHub -rows $rows -dirty $dirty
