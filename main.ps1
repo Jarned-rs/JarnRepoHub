@@ -82,6 +82,11 @@ function Show-RepoHub {
         $rows,
         $dirty
     )
+    $total = $rows.Count
+    $dirtyCount =  @($rows | Where-Object {$_.State -eq "Dirty"}).Count
+    $behindRows = @($rows | Where-Object {$_.Behind -is [int]})
+    $behindRows = @($behindRows | Where-Object {$_.Behind -gt 0})
+    $behindCount = $behindRows.Count
     if ($dirty -eq $true) {
         $rows = @($rows | Where-Object {$_.State -eq "Dirty"})
     }
@@ -89,7 +94,8 @@ function Show-RepoHub {
         Write-Host "Nothing to show!"
         return
     }
-    $rows | Sort-Object Repo | Format-Table
+    $rows | Sort-Object Repo | Format-Table | Out-Host
+    Write-Host "Total: $($total), Dirty: $($dirtyCount), Behind: $($behindCount)"
 }
 
 #error handling
