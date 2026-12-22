@@ -55,22 +55,24 @@ function Get-RawStatus {
         [string[]]$paths,
         [switch]$fetch
     )
-    foreach ($p in $paths) {
-        if ($fetch -eq $true) {
+    $doFetch = $fetch.IsPresent
+    $paths | ForEach-Object -Parallel {
+        $p = $_
+        if ($using:doFetch) {
             $env:GIT_TERMINAL_PROMPT = "0"
             git -C $p fetch --quiet
             if ($LASTEXITCODE -ne 0) {
-                Write-Host "Fetch for $($p) failed, ahead and/or behind may be inacurate" -ForegroundColor Yellow
+                Write-Host "Fetch for $($p) failed, ahead and/or behind may be inaccurate" -ForegroundColor Yellow
             }
         }
         $output = git -C $p status --porcelain=v2 --branch
         if ($LASTEXITCODE -ne 0){
             Write-Host "Skipped $($p): git status failed" -ForegroundColor Yellow
-            continue
+            return
         }
         $raw = $output -join "`n"
         [PSCustomObject]@{Path = $p; Raw = $raw}
-    }
+    } -ThrottleLimit 5
     Remove-Item Env:GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue
 }
 
