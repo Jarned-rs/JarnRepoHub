@@ -55,6 +55,10 @@ function Get-RawStatus {
     )
     foreach ($p in $paths) {
         $output = git -C $p status --porcelain=v2 --branch
+        if ($LASTEXITCODE -ne 0){
+            Write-Host "Skipped $($p): git status failed" -ForegroundColor Yellow
+            continue
+        }
         $raw = $output -join "`n"
         [PSCustomObject]@{Path = $p; Raw = $raw}
     }
@@ -76,9 +80,21 @@ function Show-RepoHub {
     $rows | Sort-Object Repo | Format-Table
 }
 
+#error handling
+if (-not (Test-Path $path -PathType Container)) {
+    Write-Host "Folder not found at: $($path)" -ForegroundColor Yellow
+    exit 1
+}
+$gitCMD = Get-Command git -ErrorAction SilentlyContinue
+if ($null -eq $gitCMD) {
+    Write-Host "Git is not installed or not on your PATH" -ForegroundColor Yellow
+    exit 1
+}
+
 #running it all
 $repos = @(Find-Repo -path $path)
 $raws = Get-RawStatus -paths $repos
+$rows = @()
 foreach ($r in $raws) {
     $rows += @(ConvertFrom-GitStatus -path $r.Path -raw $r.Raw)
 }
