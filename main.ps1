@@ -1,6 +1,7 @@
 param (
     [string]$path = (Get-Location).Path,
-    [switch]$dirty
+    [switch]$dirty,
+    [switch]$fetch
     )
 
 #Finding the repos in a folder with the .git ending
@@ -37,7 +38,7 @@ function ConvertFrom-GitStatus {
         $ahead = [int]($parts[2].TrimStart("+"))
         $behind = [int]($parts[3].TrimStart("-"))
     }
-    $changed = @($lines | Where-Object { $_ -notlike "#*" }).Count   # FIXED: input piped in, $_ used
+    $changed = @($lines | Where-Object { $_ -notlike "#*" }).Count 
     if ($changed -gt 0) {
         $state = "Dirty"
     }
@@ -51,9 +52,17 @@ function ConvertFrom-GitStatus {
 #get the repos status and keeps it as text
 function Get-RawStatus {
     param (
-        [string[]]$paths
+        [string[]]$paths,
+        [switch]$fetch
     )
     foreach ($p in $paths) {
+        if ($fetch -eq $true) {
+            $env:GIT_TERMINAL_PROMPT = "0"
+            git -C $p fetch --quiet
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "Fetch for $($p) failed, ahead and/or behind may be inacurate" -ForegroundColor Yellow
+            }
+        }
         $output = git -C $p status --porcelain=v2 --branch
         if ($LASTEXITCODE -ne 0){
             Write-Host "Skipped $($p): git status failed" -ForegroundColor Yellow
@@ -62,6 +71,7 @@ function Get-RawStatus {
         $raw = $output -join "`n"
         [PSCustomObject]@{Path = $p; Raw = $raw}
     }
+    Remove-Item Env:GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue
 }
 
 #making the table 
@@ -93,7 +103,7 @@ if ($null -eq $gitCMD) {
 
 #running it all
 $repos = @(Find-Repo -path $path)
-$raws = Get-RawStatus -paths $repos
+$raws = Get-RawStatus -paths $repos -fetch:$fetch
 $rows = @()
 foreach ($r in $raws) {
     $rows += @(ConvertFrom-GitStatus -path $r.Path -raw $r.Raw)
