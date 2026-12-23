@@ -1,7 +1,8 @@
 param (
     [string]$path = (Get-Location).Path,
     [switch]$dirty,
-    [switch]$fetch
+    [switch]$fetch,
+    [switch]$pull
     )
 
 #Finding the repos in a folder with the .git ending
@@ -111,9 +112,43 @@ if ($null -eq $gitCMD) {
 
 #running it all
 $repos = @(Find-Repo -path $path)
-$raws = Get-RawStatus -paths $repos -fetch:$fetch
+$raws = Get-RawStatus -paths $repos -fetch:($fetch -or $pull)
 $rows = @()
 foreach ($r in $raws) {
     $rows += @(ConvertFrom-GitStatus -path $r.Path -raw $r.Raw)
 }
 Show-RepoHub -rows $rows -dirty $dirty
+
+if ($pull -eq $true) {
+    $canditates = @($rows | Where-Object {$_.behind -is [int]})
+    $canditates = @($canditates | Where-Object {$_.behind -gt 0})
+    $canditates = @($canditates | Where-Object {$_.state -eq "Clean"})
+    $canditates = @($canditates | Where-Object {$_.ahead -eq 0})
+    if ($canditates.Count -eq 0) {
+        Write-Host "Nothing to pull"
+        exit 0
+    }
+    Write-Host "Will update (clean, behind, nothing unpushed): "
+    foreach ($c in $canditates) {
+        Write-Host "  $($c.Repo) (Behind: $($c.behind))"
+    }
+    $answer = Read-Host "Would you like to pull these repos? (y/n)"
+    if ($answer -ne "y") {
+        Write-Host "Cancelled"
+        exit 0
+    }
+    $env:GIT_TERMINAL_PROMPT = "0"
+    foreach ($c in $canditates) {
+        $repopath = Join-Path -Path $path -ChildPath $c.Repo
+        git -C $repoPath pull --ff-only --quiet
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "Updated $($c.Repo)" -ForegroundColor Green
+        }
+        else {
+            Write-Host "Could not update $($c.Repo)" -ForegroundColor Yellow
+        }
+    }
+    Remove-Item Env:GIT_TERMINAL_PROMPT -ErrorAction SilentlyContinue
+    Write-Host "Done" -ForegroundColor DarkGreen
+    Write-Host "Run again without -pull to see new status" -BackgroundColor DarkBlue
+}
