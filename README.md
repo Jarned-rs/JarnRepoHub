@@ -32,3 +32,4 @@ curl.exe -L -o hn.ps1 https://raw.githubusercontent.com/Jarned-rs/JarnRepoHub/re
 Then run ./main.ps1 -path (with your projects folder path here)
 
 ## Photo
+<img width="370" height="162" alt="Screenshot 2026-12-23 at 19 58 01" src="https://github.com/user-attachments/assets/6f50402b-c712-4b55-a810-994a8f169ff4" />
